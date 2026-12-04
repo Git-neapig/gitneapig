@@ -14,7 +14,7 @@ test.afterAll(async () => {
     await db.$disconnect();
   }
 });
-test("Reference 30-command catalog, filter, bookmark, isolated copy and localized responsive detail", async ({
+test("Reference 16-command dictionary, search, bookmark, isolated copy and localized responsive detail", async ({
   page,
   context,
 }, info) => {
@@ -49,7 +49,7 @@ test("Reference 30-command catalog, filter, bookmark, isolated copy and localize
   );
   expect(catalogResponse.status()).toBe(200);
   const catalog = await catalogResponse.json();
-  expect(catalog.totalItems).toBe(30);
+  expect(catalog.totalItems).toBe(16);
   for (const item of catalog.items) {
     const detail = await page.request.get(
       `/api/v1/reference/commands/${item.key}`,
@@ -63,25 +63,14 @@ test("Reference 30-command catalog, filter, bookmark, isolated copy and localize
   });
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page).toHaveURL(/page=2/);
-  await page
-    .getByRole("group", { name: "Category", exact: true })
-    .getByRole("button", { name: "Setup", exact: true })
-    .click();
-  await expect(page.locator(".reference-command-card")).toHaveCount(3);
-  await expect(page).toHaveURL(/page=1/);
-  await page
-    .getByRole("group", { name: "Difficulty", exact: true })
-    .getByRole("button", { name: "Advanced", exact: true })
-    .click();
-  await expect(page.locator(".reference-command-card")).toHaveCount(0);
+  await expect(page.locator(".reference-command-card")).toHaveCount(8);
+  await expect(page.getByRole("group", { name: "Category" })).toHaveCount(0);
+  expect((await page.request.get("/api/v1/reference/commands/rebase")).status()).toBe(404);
   await page.goto("/reference?q=--force-with-lease");
   await expect(page.locator(".reference-command-card")).toHaveCount(1);
   await page.locator(".reference-card-link").click();
   await expect(page.locator(".reference-detail-heading h1")).toHaveText(
     "git push",
-  );
-  await expect(page.locator(".reference-detail-heading .badge")).toHaveText(
-    "Beginner",
   );
   await page.getByRole("button", { name: "Add bookmark", exact: true }).click();
   await expect(
@@ -103,9 +92,6 @@ test("Reference 30-command catalog, filter, bookmark, isolated copy and localize
     fullPage: true,
   });
   await page.goto("/reference/reset");
-  await expect(page.locator(".reference-detail-heading .badge")).toHaveText(
-    "Advanced",
-  );
   await expect(page.locator(".reference-support")).toContainText(
     "not executable",
   );

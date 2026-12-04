@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { completeTeamWorkflow } from "./lesson-helper";
 const output = process.env.E2E_ARTIFACT_DIR ?? "/tmp/gitneapig-e2e";
 async function english(page: Page) {
   await page.goto("/");
@@ -125,11 +126,10 @@ test("six-stage guest lesson preserves practice when navigating backward and nev
   await expect(
     page.getByRole("button", { name: "Next", exact: true }),
   ).toBeDisabled();
-  await run(page, "git add README.md");
-  await run(page, 'git commit -m "First record"');
+  await completeTeamWorkflow(page);
   await expect(page).toHaveURL(/stage=RESULT/);
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("log")).toContainText("First record");
+  await expect(page.getByRole("log")).toContainText("feat/final-review");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByText("Sign in to save your progress.")).toBeVisible();
   await expect(

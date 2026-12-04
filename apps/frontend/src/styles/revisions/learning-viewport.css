@@ -107,6 +107,9 @@
 .lesson-practice-introduction .lesson-body {
   font-size: 15px;
   margin: 12px 0 0;
+  white-space: pre-wrap;
+  max-height: 9.5em;
+  overflow-y: auto;
 }
 .page:has(.lesson-stages) > .lesson-navigation {
   position: fixed;
@@ -155,6 +158,28 @@
 .lesson-situation .message-reply > div {
   background: var(--color-primary-soft);
 }
+@media (min-width: 1100px) {
+  .lesson-situation:has(.lesson-sections) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 48px;
+    align-items: start;
+  }
+  .lesson-situation:has(.lesson-sections) > .section-label,
+  .lesson-situation:has(.lesson-sections) > .lesson-body {
+    grid-column: 1 / -1;
+  }
+  .lesson-situation:has(.lesson-sections) .conversation {
+    margin: 28px 0 0;
+    gap: 20px;
+  }
+  .lesson-situation:has(.lesson-sections) .message {
+    max-width: 100%;
+  }
+  .lesson-situation:has(.lesson-sections) .lesson-sections {
+    margin-top: 28px;
+  }
+}
 .lesson-why .comparison {
   grid-template-columns: 1fr 1fr;
   gap: 24px;
@@ -174,6 +199,42 @@
 }
 .lesson-why .comparison > div:last-child {
   border-top: 3px solid var(--color-success);
+}
+.lesson-sections-tabs {
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 24px;
+  align-items: start;
+}
+.section-tabs {
+  display: grid;
+  gap: 4px;
+}
+.section-tabs button {
+  text-align: left;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.section-tabs button[aria-selected="true"] {
+  border-color: var(--color-border);
+  background: var(--color-surface-1);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.lesson-sections-tabs .lesson-section {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 20px 24px;
+  background: var(--color-surface-1);
+}
+.lesson-sections-tabs .lesson-section h2 {
+  margin-top: 0;
 }
 .lesson-examples {
   display: grid;
@@ -202,6 +263,10 @@
 .lesson-result .completion h2 {
   color: var(--color-success);
   font-size: clamp(28px, 3vw, 40px);
+  margin: 0 0 16px;
+}
+.lesson-result .completion-summary {
+  margin: 0 0 24px;
 }
 .completion-summary {
   color: var(--color-text-muted);
@@ -252,6 +317,9 @@
     padding: 16px;
   }
   .lesson-why .comparison {
+    grid-template-columns: 1fr;
+  }
+  .lesson-sections-tabs {
     grid-template-columns: 1fr;
   }
   .lesson-step-count {

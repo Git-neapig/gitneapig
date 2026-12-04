@@ -372,6 +372,49 @@
 }
 .lesson-examples p {
   margin-bottom: 4px;
+  white-space: pre-line;
+}
+.lesson-sections {
+  display: grid;
+  gap: 32px;
+  margin-top: 40px;
+}
+.lesson-section {
+  border-left: 2px solid var(--color-border-strong);
+  padding-left: 20px;
+}
+.lesson-section h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 28px;
+}
+.lesson-section .lesson-body {
+  margin: 0;
+}
+.lesson-diagram {
+  margin: 16px 0 0;
+  padding: 16px;
+  overflow-x: auto;
+  background: var(--color-surface-2);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre;
+}
+.lesson-command-block {
+  margin: 28px 0 0;
+  padding: 20px 24px;
+  overflow-x: auto;
+  background: var(--color-surface-2);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre;
+}
+.lesson-section .lesson-graph {
+  margin-top: 16px;
 }
 .comparison {
   display: grid;

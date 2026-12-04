@@ -112,13 +112,22 @@ export type LessonVisualization =
   | { type: "GIT_GRAPH"; state: RepositoryState }
   | { type: "COMPARISON"; left: LocalizedText; right: LocalizedText }
   | { type: "TEAM_CONVERSATION"; messages: TeamMessage[] };
+export type LessonSection = {
+  title: LocalizedText;
+  body: LocalizedText;
+  diagram?: LocalizedText;
+  graph?: RepositoryState;
+};
 export type LessonStage = {
   type: LessonStageType;
   title: LocalizedText;
-  body: LocalizedText;
+  body?: LocalizedText;
   visualization?: LessonVisualization;
   guideNote?: LocalizedText;
   commandExamples?: LessonCommandExample[];
+  // "BLOCK" shows all command examples as one commented code block.
+  commandLayout?: "BLOCK";
+  sections?: LessonSection[];
 };
 export type LessonPracticeDefinition = {
   goal: LocalizedText;

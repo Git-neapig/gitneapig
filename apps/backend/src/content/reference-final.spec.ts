@@ -1,4 +1,8 @@
-import { commandRegistry, referenceRegistry } from "@gitneapig/shared";
+import {
+  commandDictionary,
+  commandRegistry,
+  referenceRegistry,
+} from "@gitneapig/shared";
 import { references } from "./reference";
 import { referenceOptions } from "./reference-options";
 import { lessons } from "./lessons";
@@ -38,5 +42,19 @@ it("publishes all 30 classified and translated references without inventing simu
         expect(option.example).toMatch(new RegExp(`^git ${item.key} `));
       });
     }
+  }
+});
+it("lists the 16 dictionary commands, including every simulator command", () => {
+  const keys = Object.keys(commandDictionary);
+  expect(keys).toHaveLength(16);
+  commandRegistry.forEach((command) => expect(keys).toContain(command.key));
+  for (const [key, entries] of Object.entries(commandDictionary)) {
+    expect(references.some((item) => item.key === key)).toBe(true);
+    expect(entries?.length).toBeGreaterThan(0);
+    entries?.forEach((entry) => {
+      expect(entry.command).toMatch(new RegExp(`^git ${key}( |$)`));
+      for (const language of ["ko", "en", "ja"] as const)
+        expect(entry.description[language].length).toBeGreaterThan(2);
+    });
   }
 });

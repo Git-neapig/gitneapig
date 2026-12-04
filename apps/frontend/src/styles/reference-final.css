@@ -4,35 +4,12 @@
 .reference-final > .search-input {
   width: 100%;
 }
-.reference-filters {
-  display: grid;
-  gap: 12px;
-  margin: 20px 0;
-}
-.reference-filter-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.reference-filter-line > span {
-  min-width: 88px;
-}
-.reference-filter-line .button {
-  min-height: 36px;
-  padding: 6px 16px;
-}
-.reference-filter-line [aria-pressed="true"] {
-  color: var(--color-text-inverse);
-  background: var(--color-warning);
-  border-color: var(--color-warning);
-}
 .reference-results-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 12px;
+  margin: 20px 0 12px;
 }
 .reference-results-heading label {
   display: flex;
@@ -71,24 +48,25 @@
   color: var(--color-warning);
   margin: 0;
 }
-.reference-card-link code {
-  display: block;
+.reference-entries {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.reference-entries dt code {
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
-.reference-card-link p {
-  margin: 8px 0;
-}
-.reference-card-link > span {
+.reference-entries dd {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
   font-size: 14px;
+  line-height: 1.5;
 }
 .reference-card-bookmark {
   position: absolute;
   top: 12px;
   right: 12px;
-}
-.reference-education-note {
-  font-size: 14px;
-  margin-top: 24px;
 }
 .reference-detail-heading {
   display: flex;
@@ -106,8 +84,12 @@
 }
 .reference-syntax {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   margin: 24px 0;
+}
+.reference-syntax-entry p {
+  margin: 4px 0 0;
+  font-size: 14px;
 }
 .reference-detail-columns {
   display: grid;
@@ -268,9 +250,6 @@
   .reference-options th,
   .reference-options td {
     padding: 12px 8px;
-  }
-  .reference-filter-line > span {
-    width: 100%;
   }
 }
 /* Keep the result count readable beside the shared Select field. */

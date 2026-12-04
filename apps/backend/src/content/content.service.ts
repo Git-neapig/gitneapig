@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
+  dictionaryEntries,
   referenceRegistry,
   type DailyChallengeTemplate,
   type DailyChallengeDefinition,
@@ -256,47 +257,27 @@ export class ContentService {
     const input = paginationSchema
       .extend({
         q: z.string().trim().max(100).default(""),
-        category: z
-          .enum([
-            "SETUP",
-            "INSPECT",
-            "STAGE",
-            "COMMIT",
-            "BRANCH",
-            "MERGE",
-            "REMOTE",
-          ])
-          .optional(),
-        difficulty: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).optional(),
-        sort: z
-          .enum(["NAME_ASC", "NAME_DESC", "DIFFICULTY_ASC", "DIFFICULTY_DESC"])
-          .default("NAME_ASC"),
+        sort: z.enum(["NAME_ASC", "NAME_DESC"]).default("NAME_ASC"),
       })
       .parse(query);
     const rows = await this.prisma.commandReference.findMany();
-    const rank = { BEGINNER: 0, INTERMEDIATE: 1, ADVANCED: 2 };
     const items = rows
       .flatMap((row) => {
         const core = referenceRegistry.find((command) => command.key === row.key);
-        if (!core) return [];
-        return [{ ...core, id: row.id, difficulty: row.difficulty as keyof typeof rank,
-          searchContent: JSON.stringify([row.whenToUse, referenceOptions[core.key], core.syntax]),
+        const entries = dictionaryEntries(row.key);
+        if (!core || !entries.length) return [];
+        return [{ ...core, id: row.id, entries,
+          searchContent: JSON.stringify([row.whenToUse, referenceOptions[core.key], entries]),
         }];
       })
-      .filter(
-        (item) =>
-          (!input.category || item.category === input.category) &&
-          (!input.difficulty || item.difficulty === input.difficulty) &&
-          `${item.name} ${Object.values(item.shortDescription).join(" ")} ${item.searchContent}`
-            .toLowerCase()
-            .includes(input.q.toLowerCase()),
+      .filter((item) =>
+        `${item.name} ${Object.values(item.shortDescription).join(" ")} ${item.searchContent}`
+          .toLowerCase()
+          .includes(input.q.toLowerCase()),
       );
     items.sort((a, b) => {
-      const comparison = input.sort.startsWith("DIFFICULTY")
-        ? rank[a.difficulty] - rank[b.difficulty] ||
-          a.name.localeCompare(b.name)
-        : a.name.localeCompare(b.name);
-      return input.sort.endsWith("DESC") ? -comparison : comparison;
+      const comparison = a.name.localeCompare(b.name);
+      return input.sort === "NAME_DESC" ? -comparison : comparison;
     });
     return {
       items: items
@@ -311,12 +292,24 @@ export class ContentService {
   async referenceDetail(key: string) {
     const core = referenceRegistry.find((c) => c.key === key),
       row = await this.prisma.commandReference.findUnique({ where: { key } });
-    if (!core || !row)
+    const entries = dictionaryEntries(key);
+    if (!core || !row || !entries.length)
       throw new ApiError(
         404,
         "COMMAND_NOT_FOUND",
         "The command was not found.",
       );
-    return { core, reference: row as unknown as CommandReferenceDefinition, options: referenceOptions[core.key] };
+    const reference = row as unknown as CommandReferenceDefinition;
+    return {
+      core,
+      reference: {
+        ...reference,
+        relatedCommandKeys: reference.relatedCommandKeys.filter(
+          (related) => dictionaryEntries(related).length > 0,
+        ),
+      },
+      options: referenceOptions[core.key],
+      entries,
+    };
   }
 }

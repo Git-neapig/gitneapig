@@ -1,4 +1,5 @@
 import type { Difficulty, LocalizedText } from "./index";
+import type { DictionaryEntry } from "./commands/dictionary";
 import type {
   CommandCategory,
   CommandKey,
@@ -70,11 +71,12 @@ export type CommandReferenceDetail = {
   core: ReferenceCoreDefinition;
   reference: CommandReferenceDefinition;
   options: ReferenceOption[];
+  entries: readonly DictionaryEntry[];
 };
 export type CommandReferenceListItem = Omit<
   ReferenceCoreDefinition,
   "shortExample"
-> & { id: string; difficulty: Difficulty };
+> & { id: string; entries: readonly DictionaryEntry[] };
 export type TeamMessage = {
   id: string;
   teammateId?: string;

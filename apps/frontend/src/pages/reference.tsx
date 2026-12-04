@@ -12,7 +12,6 @@ import { useResource } from "../lib/api";
 import { BookmarkButton } from "../features/bookmarks/bookmark-button";
 import { useLocale } from "../lib/i18n";
 import {
-  Badge,
   Breadcrumb,
   IconButton,
   Pagination,
@@ -49,53 +48,6 @@ export function ReferencePage() {
         value={query.get("q") ?? ""}
         onChange={(value) => filter("q", value)}
       />
-      <div className="reference-filters">
-        <div
-          className="reference-filter-line"
-          role="group"
-          aria-label={t("category")}
-        >
-          <span>{t("category")}</span>
-          {[
-            "",
-            "SETUP",
-            "INSPECT",
-            "STAGE",
-            "COMMIT",
-            "BRANCH",
-            "MERGE",
-            "REMOTE",
-          ].map((category) => (
-            <button
-              key={category}
-              type="button"
-              className="button"
-              aria-pressed={(query.get("category") ?? "") === category}
-              onClick={() => filter("category", category)}
-            >
-              {t(category || "all")}
-            </button>
-          ))}
-        </div>
-        <div
-          className="reference-filter-line"
-          role="group"
-          aria-label={t("difficulty")}
-        >
-          <span>{t("difficulty")}</span>
-          {["", "BEGINNER", "INTERMEDIATE", "ADVANCED"].map((difficulty) => (
-            <button
-              key={difficulty}
-              type="button"
-              className="button"
-              aria-pressed={(query.get("difficulty") ?? "") === difficulty}
-              onClick={() => filter("difficulty", difficulty)}
-            >
-              {t(difficulty || "all")}
-            </button>
-          ))}
-        </div>
-      </div>
       <div className="reference-results-heading">
         <p className="muted" aria-live="polite">
           {resource.data?.totalItems ?? 0}{" "}
@@ -106,13 +58,11 @@ export function ReferencePage() {
           value={query.get("sort") ?? "NAME_ASC"}
           onChange={(e) => filter("sort", e.target.value)}
         >
-          {["NAME_ASC", "NAME_DESC", "DIFFICULTY_ASC", "DIFFICULTY_DESC"].map(
-            (key) => (
-              <option value={key} key={key}>
-                {t(key)}
-              </option>
-            ),
-          )}
+          {["NAME_ASC", "NAME_DESC"].map((key) => (
+            <option value={key} key={key}>
+              {t(key)}
+            </option>
+          ))}
         </Select>
       </div>
       {resource.loading ? (
@@ -130,21 +80,17 @@ export function ReferencePage() {
                 >
                   <div className="reference-card-title">
                     <h2>{command.name}</h2>
-                    <Badge
-                      tone={
-                        command.difficulty === "BEGINNER"
-                          ? "success"
-                          : command.difficulty === "ADVANCED"
-                            ? "danger"
-                            : "info"
-                      }
-                    >
-                      {t(command.difficulty)}
-                    </Badge>
                   </div>
-                  <code className="muted">{command.syntax[0]}</code>
-                  <p>{text(command.shortDescription)}</p>
-                  <span className="muted">{t(command.category)}</span>
+                  <dl className="reference-entries">
+                    {command.entries.map((entry) => (
+                      <div key={entry.command}>
+                        <dt>
+                          <code>{entry.command}</code>
+                        </dt>
+                        <dd>{text(entry.description)}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </Link>
                 <div className="reference-card-bookmark">
                   <BookmarkButton targetType="COMMAND" targetId={command.id} />
@@ -164,13 +110,6 @@ export function ReferencePage() {
           />
         </>
       )}
-      <p className="muted reference-education-note">
-        {text({
-          ko: "난이도는 기본 사용법에 따른 GitneaPig의 교육 분류입니다. 공식 Git 등급이 아닙니다.",
-          en: "Levels are GitneaPig’s educational grouping for basic use, not official Git ratings.",
-          ja: "難易度は基本的な使い方に基づくGitneaPigの教育分類です。Git公式の等級ではありません。",
-        })}
-      </p>
     </div>
   );
 }
@@ -188,7 +127,7 @@ export function ReferenceDetailPage() {
   if (resource.error)
     return <Failure error={resource.error} retry={resource.refresh} />;
   if (!resource.data) return null;
-  const { core, reference, options } = resource.data;
+  const { core, reference, options, entries } = resource.data;
   const firstExample = reference.examples.find(
     (example) => example.before && example.after,
   );
@@ -203,24 +142,15 @@ export function ReferenceDetailPage() {
       />
       <div className="reference-detail-heading">
         <h1>{core.name}</h1>
-        <Badge
-          tone={
-            reference.difficulty === "BEGINNER"
-              ? "success"
-              : reference.difficulty === "ADVANCED"
-                ? "danger"
-                : "info"
-          }
-        >
-          {t(reference.difficulty)}
-        </Badge>
         <BookmarkButton targetType="COMMAND" targetId={reference.id} />
       </div>
-      <p className="muted">{t(core.category)}</p>
       <p>{text(core.shortDescription)}</p>
       <div className="reference-syntax">
-        {core.syntax.map((syntax) => (
-          <CommandCopy key={syntax} command={syntax} />
+        {entries.map((entry) => (
+          <div className="reference-syntax-entry" key={entry.command}>
+            <CommandCopy command={entry.command} />
+            <p className="muted">{text(entry.description)}</p>
+          </div>
         ))}
       </div>
       <div className="reference-detail-columns">

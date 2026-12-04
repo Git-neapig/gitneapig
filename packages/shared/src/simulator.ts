@@ -123,7 +123,13 @@ export type SimulatorCondition =
     }
   | { type: "FILE_STAGED" | "FILE_CONFLICTED"; path: string }
   | { type: "MERGE_COMPLETED" }
-  | { type: "REMOTE_SYNCED"; remoteName: string; branchName: string };
+  | { type: "REMOTE_SYNCED"; remoteName: string; branchName: string }
+  | {
+      type: "BRANCH_UPSTREAM";
+      branchName: string;
+      remoteName: string;
+      remoteBranchName: string;
+    };
 export type RemoteCommitSpec = {
   remoteName: string;
   branchName: string;

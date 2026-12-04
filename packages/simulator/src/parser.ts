@@ -111,6 +111,7 @@ export function parseCommand(raw: string): ParsedCommand {
     (key === "commit" &&
       (typeof options["-m"] !== "string" || !options["-m"].trim())) ||
     (key === "branch" && options["-d"] && !args.length) ||
+    (key === "branch" && options["-vv"] && (args.length || options["-d"])) ||
     ((key === "push" || key === "pull") && args.length === 1) ||
     (key === "push" && options["-u"] && args.length !== 2)
   )

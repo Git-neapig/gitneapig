@@ -91,6 +91,109 @@ function switchBranch(
   events.push({ type: "BRANCH_SWITCHED", branchName: name });
   return `Switched to ${create ? "a new " : ""}branch '${name}'.`;
 }
+function divergence(
+  state: RepositoryState,
+  local: string | null,
+  remote: string | null,
+): { ahead: number; behind: number } {
+  const mine = ancestors(state.commits, local),
+    theirs = ancestors(state.commits, remote);
+  return {
+    ahead: [...mine].filter((id) => !theirs.has(id)).length,
+    behind: [...theirs].filter((id) => !mine.has(id)).length,
+  };
+}
+const commitCount = (count: number): string =>
+  `${count} commit${count === 1 ? "" : "s"}`;
+function trackingStatus(state: RepositoryState): string | null {
+  const upstream = branch(state).upstream;
+  if (!upstream) return null;
+  const ref = `${upstream.remoteName}/${upstream.branchName}`,
+    tracking = state.remoteTrackingBranches.find(
+      (b) =>
+        b.remoteName === upstream.remoteName &&
+        b.branchName === upstream.branchName,
+    );
+  if (!tracking)
+    return `Your branch is based on '${ref}', but the upstream is gone.`;
+  const { ahead, behind } = divergence(
+    state,
+    state.headCommitId,
+    tracking.commitId,
+  );
+  if (ahead && behind)
+    return `Your branch and '${ref}' have diverged,\nand have ${ahead} and ${behind} different commits each, respectively.`;
+  if (ahead) return `Your branch is ahead of '${ref}' by ${commitCount(ahead)}.`;
+  if (behind)
+    return `Your branch is behind '${ref}' by ${commitCount(behind)}, and can be fast-forwarded.`;
+  return `Your branch is up to date with '${ref}'.`;
+}
+const statusLine = (label: string, path: string): string =>
+  `  ${`${label}:`.padEnd(12)}${path}`;
+function statusOutput(state: RepositoryState): string {
+  const lines = [`On branch ${state.currentBranch}`],
+    tracking = trackingStatus(state);
+  if (tracking) lines.push(tracking);
+  const groups: string[] = [];
+  if (state.mergeState)
+    groups.push("You have unmerged paths.\n  (fix conflicts and run \"git add\")");
+  if (state.stagingArea.length)
+    groups.push(
+      [
+        "Changes to be committed:",
+        ...state.stagingArea.map((f) =>
+          statusLine(f.status === "added" ? "new file" : f.status === "deleted" ? "deleted" : "modified", f.path),
+        ),
+      ].join("\n"),
+    );
+  const conflicted = state.workingTree.filter((f) => f.status === "conflicted"),
+    unstaged = state.workingTree.filter(
+      (f) => f.status === "modified" || f.status === "deleted",
+    ),
+    untracked = state.workingTree.filter((f) => f.status === "untracked");
+  if (conflicted.length)
+    groups.push(
+      ["Unmerged paths:", ...conflicted.map((f) => statusLine("both modified", f.path))].join("\n"),
+    );
+  if (unstaged.length)
+    groups.push(
+      ["Changes not staged for commit:", ...unstaged.map((f) => statusLine(f.status, f.path))].join("\n"),
+    );
+  if (untracked.length)
+    groups.push(["Untracked files:", ...untracked.map((f) => `  ${f.path}`)].join("\n"));
+  if (!state.stagingArea.length && !state.workingTree.length && !state.mergeState)
+    groups.push("nothing to commit, working tree clean");
+  return [lines.join("\n"), ...groups].join("\n\n");
+}
+function verboseBranches(state: RepositoryState): string {
+  const width = Math.max(...state.branches.map((b) => b.name.length));
+  return [...state.branches]
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .map((b) => {
+      const marker = b.name === state.currentBranch ? "*" : " ",
+        commit = state.commits.find((c) => c.id === b.commitId);
+      let tracking = "";
+      if (b.upstream) {
+        const ref = `${b.upstream.remoteName}/${b.upstream.branchName}`,
+          remote = state.remoteTrackingBranches.find(
+            (r) =>
+              r.remoteName === b.upstream!.remoteName &&
+              r.branchName === b.upstream!.branchName,
+          );
+        if (!remote) tracking = `[${ref}: gone] `;
+        else {
+          const { ahead, behind } = divergence(state, b.commitId, remote.commitId),
+            parts = [
+              ...(ahead ? [`ahead ${ahead}`] : []),
+              ...(behind ? [`behind ${behind}`] : []),
+            ];
+          tracking = `[${ref}${parts.length ? `: ${parts.join(", ")}` : ""}] `;
+        }
+      }
+      return `${marker} ${b.name.padEnd(width)} ${b.commitId ?? "(no commits)"} ${tracking}${commit?.message ?? ""}`.trimEnd();
+    })
+    .join("\n");
+}
 function fetchRemote(
   state: RepositoryState,
   name: string,
@@ -145,18 +248,9 @@ export function executeCommand(
     let output = "",
       conflict = false;
     switch (key) {
-      case "status": {
-        output = `On branch ${state.currentBranch}\n`;
-        if (state.mergeState)
-          output += `Merge in progress: ${state.mergeState.conflictedPaths.length} unresolved files\n`;
-        if (state.stagingArea.length)
-          output += `Changes to be committed:\n${state.stagingArea.map((f) => `  ${f.status}: ${f.path}`).join("\n")}\n`;
-        if (state.workingTree.length)
-          output += `Working tree:\n${state.workingTree.map((f) => `  ${f.status}: ${f.path}`).join("\n")}\n`;
-        if (!state.stagingArea.length && !state.workingTree.length)
-          output += "Nothing to commit, working tree clean.";
+      case "status":
+        output = statusOutput(state);
         break;
-      }
       case "add": {
         const { index, working } = snapshots(state),
           candidates = [
@@ -180,11 +274,20 @@ export function executeCommand(
           matching.forEach((p) => paths.add(p));
         }
         const resolved: string[] = [];
+        // Count only paths whose staged content changes or whose conflict resolves.
+        const staged = new Set<string>();
         for (const path of paths) {
+          if (
+            has(working, path)
+              ? !has(index, path) || index[path] !== working[path]
+              : has(index, path)
+          )
+            staged.add(path);
           if (state.mergeState?.conflictedPaths.includes(path)) {
             if (/^(<<<<<<<|=======|>>>>>>>)/m.test(working[path] ?? ""))
               fail("MERGE_CONFLICT", `Conflict markers remain in ${path}.`);
             resolved.push(path);
+            staged.add(path);
             state.mergeState.conflictedPaths =
               state.mergeState.conflictedPaths.filter((p) => p !== path);
           }
@@ -203,7 +306,9 @@ export function executeCommand(
             file.status = "resolved";
         if (resolved.length)
           events.push({ type: "CONFLICT_RESOLVED", paths: resolved });
-        output = `Staged ${paths.size} file(s).`;
+        output = staged.size
+          ? `Staged ${staged.size} file(s).`
+          : "Nothing to stage. No changes in the selected files.";
         break;
       }
       case "commit":
@@ -223,7 +328,7 @@ export function executeCommand(
         break;
       }
       case "diff":
-        output = getDiff(state, !!options["--staged"])
+        output = getDiff(state, !!(options["--staged"] || options["--cached"]))
           .map(
             (f) =>
               `diff --git a/${f.path} b/${f.path}\n--- ${f.before === null ? "/dev/null" : `a/${f.path}`}\n+++ ${f.after === null ? "/dev/null" : `b/${f.path}`}\n${
@@ -245,6 +350,10 @@ export function executeCommand(
           .join("\n");
         break;
       case "branch": {
+        if (options["-vv"]) {
+          output = verboseBranches(state);
+          break;
+        }
         if (!args.length) {
           output = state.branches
             .map(
@@ -315,7 +424,10 @@ export function executeCommand(
             "No upstream configured. Use git push -u <remote> <branch> or an explicit remote and branch.",
           );
         const remoteName = args[0] ?? upstream!.remoteName,
-          branchName = args[1] ?? upstream!.branchName;
+          branchName =
+            key === "push" && args[1] === "HEAD"
+              ? state.currentBranch
+              : (args[1] ?? upstream!.branchName);
         const remote = state.remotes.find((r) => r.name === remoteName);
         if (!remote)
           fail("REMOTE_NOT_FOUND", `Remote '${remoteName}' does not exist.`);
@@ -373,7 +485,11 @@ export function executeCommand(
             });
           if (options["-u"]) local.upstream = { remoteName, branchName };
           events.push({ type: "REMOTE_PUSHED", remoteName, branchName });
-          output = `To ${remoteName}\n  ${local.name} -> ${branchName}`;
+          output = `To ${remoteName}\n  ${local.name} -> ${branchName}${
+            options["-u"]
+              ? `\nbranch '${local.name}' set up to track '${remoteName}/${branchName}'.`
+              : ""
+          }`;
         }
         break;
       }

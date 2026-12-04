@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { solveDaily } from "./daily-helper";
+import { completeTeamWorkflow } from "./lesson-helper";
 const backendRequire = createRequire(resolve("apps/backend/package.json"));
 backendRequire("dotenv").config({ path: ".env", quiet: true });
 const { PrismaClient } = backendRequire("@prisma/client");
@@ -84,8 +85,7 @@ test("member lesson rewards, Reference search, bookmarks, one-time API key and l
   await page.goto("/learn/git-repository");
   for (let index = 0; index < 4; index++)
     await page.getByRole("button", { name: "Next", exact: true }).click();
-  await run(page, "git add README.md");
-  await run(page, 'git commit -m "First record"');
+  await completeTeamWorkflow(page);
   await expect(page).toHaveURL(/stage=RESULT/);
   await expect(page.getByText("XP earned: +100")).toBeVisible();
   await page.goto("/profile");
@@ -286,8 +286,7 @@ test("passed practice survives completion save failure and retries only persiste
     else await route.continue();
   });
   await page.goto("/learn/git-repository?stage=PRACTICE");
-  await run(page, "git add README.md");
-  await run(page, 'git commit -m "First record"');
+  await completeTeamWorkflow(page);
   await expect(page).toHaveURL(/stage=RESULT/);
   await expect(
     page.getByRole("button", { name: "Retry saving", exact: true }),

@@ -317,6 +317,15 @@ export function evaluateCondition(
             ancestors(state.commits, state.headCommitId).has(c.id),
         )
       );
+    case "BRANCH_UPSTREAM": {
+      const upstream = state.branches.find(
+        (b) => b.name === condition.branchName,
+      )?.upstream;
+      return (
+        upstream?.remoteName === condition.remoteName &&
+        upstream.branchName === condition.remoteBranchName
+      );
+    }
     case "REMOTE_SYNCED": {
       const local = state.branches.find((b) => b.name === condition.branchName),
         remote = state.remotes

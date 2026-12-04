@@ -68,7 +68,7 @@ export const commandRegistry: readonly CommandCoreDefinition[] = [
     key: "diff",
     name: "git diff",
     category: "INSPECT",
-    syntax: ["git diff", "git diff --staged"],
+    syntax: ["git diff", "git diff --staged", "git diff --cached"],
     shortDescription: text(
       "작업 변경 또는 스테이징된 변경을 비교합니다.",
       "Compare working or staged changes.",
@@ -80,7 +80,12 @@ export const commandRegistry: readonly CommandCoreDefinition[] = [
     key: "branch",
     name: "git branch",
     category: "BRANCH",
-    syntax: ["git branch", "git branch <name>", "git branch -d <name>"],
+    syntax: [
+      "git branch",
+      "git branch -vv",
+      "git branch <name>",
+      "git branch -d <name>",
+    ],
     shortDescription: text(
       "브랜치를 조회하거나 생성·삭제합니다.",
       "List, create, or delete a branch.",
@@ -156,6 +161,7 @@ export const commandRegistry: readonly CommandCoreDefinition[] = [
       "git push",
       "git push <remote> <branch>",
       "git push -u <remote> <branch>",
+      "git push -u <remote> HEAD",
     ],
     shortDescription: text(
       "로컬 커밋을 원격 브랜치에 공유합니다.",
@@ -180,8 +186,8 @@ export const commandOptions: Record<
   add: {},
   commit: { "-m": "value" },
   log: { "--graph": "flag", "--oneline": "flag" },
-  diff: { "--staged": "flag" },
-  branch: { "-d": "flag" },
+  diff: { "--staged": "flag", "--cached": "flag" },
+  branch: { "-d": "flag", "-vv": "flag" },
   switch: { "-c": "flag" },
   checkout: { "-b": "flag" },
   merge: {},

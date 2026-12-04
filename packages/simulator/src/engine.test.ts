@@ -340,3 +340,120 @@ describe("real remote state and upstream", () => {
     );
   });
 });
+describe("team workflow inspection commands", () => {
+  const output = (state: RepositoryState, command: string) => {
+    const result = executeCommand(state, command);
+    expect(result.success, `${command}: ${result.output}`).toBe(true);
+    return result.output;
+  };
+  it("counts only files whose staged content changes", () => {
+    expect(output(base(), "git add .")).toBe(
+      "Nothing to stage. No changes in the selected files.",
+    );
+    let state = modifyWorkingFile(base(), "README.md", "changed\n");
+    state = modifyWorkingFile(state, "docs/new.md", "new\n");
+    expect(output(state, "git add .")).toBe("Staged 2 file(s).");
+    state = run(state, "git add README.md");
+    expect(output(state, "git add .")).toBe("Staged 1 file(s).");
+    state = run(state, "git add .");
+    expect(output(state, "git add .")).toBe(
+      "Nothing to stage. No changes in the selected files.",
+    );
+  });
+  it("prints status in Git's format with tracking, unstaged and untracked sections", () => {
+    let state = run(base(), "git switch -c feature");
+    state = run(state, "git push -u origin HEAD");
+    state = modifyWorkingFile(state, "README.md", "changed\n");
+    state = modifyWorkingFile(state, "docs/new.md", "new\n");
+    expect(output(state, "git status")).toBe(
+      [
+        "On branch feature",
+        "Your branch is up to date with 'origin/feature'.",
+        "",
+        "Changes not staged for commit:",
+        "  modified:   README.md",
+        "",
+        "Untracked files:",
+        "  docs/new.md",
+      ].join("\n"),
+    );
+    state = run(state, "git add .");
+    expect(output(state, "git status")).toContain(
+      "Changes to be committed:\n  modified:   README.md\n  new file:   docs/new.md",
+    );
+    expect(output(run(base(), "git branch other"), "git status")).toBe(
+      "On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean",
+    );
+  });
+  it("reports ahead and behind against the fetched upstream", () => {
+    const behind = run(
+      applyRemoteCommit(base(), {
+        remoteName: "origin",
+        branchName: "main",
+        message: "Remote",
+        snapshot: { "README.md": "remote\n", "app.txt": "one\n" },
+      }),
+      "git fetch origin",
+    );
+    expect(output(behind, "git status")).toContain(
+      "Your branch is behind 'origin/main' by 1 commit, and can be fast-forwarded.",
+    );
+    expect(output(behind, "git branch -vv")).toBe(
+      "* main c1 [origin/main: behind 1] Initial commit",
+    );
+    const ahead = save(base(), "README.md", "local\n", "Local");
+    expect(output(ahead, "git status")).toContain(
+      "Your branch is ahead of 'origin/main' by 1 commit.",
+    );
+  });
+  it("lists branches verbosely and rejects -vv with other arguments", () => {
+    const state = run(base(), "git switch -c feature");
+    expect(output(state, "git branch -vv")).toBe(
+      [
+        "* feature c1 Initial commit",
+        "  main    c1 [origin/main] Initial commit",
+      ].join("\n"),
+    );
+    expect(executeCommand(state, "git branch -vv extra").errorCode).toBe(
+      "INVALID_ARGUMENT",
+    );
+  });
+  it("treats diff --cached as diff --staged", () => {
+    const state = run(
+      modifyWorkingFile(base(), "README.md", "staged\n"),
+      "git add README.md",
+    );
+    expect(output(state, "git diff --cached")).toBe(
+      output(state, "git diff --staged"),
+    );
+    expect(output(state, "git diff --cached")).toContain("+staged");
+    expect(output(state, "git diff")).toBe("");
+  });
+  it("pushes HEAD as the current branch and sets its upstream", () => {
+    let state = run(base(), "git switch -c feat/final-review");
+    state = save(state, "notes.txt", "notes\n", "Notes");
+    const result = executeCommand(state, "git push -u origin HEAD");
+    expect(result.success).toBe(true);
+    expect(result.output).toContain(
+      "branch 'feat/final-review' set up to track 'origin/feat/final-review'.",
+    );
+    state = result.nextState;
+    expect(
+      state.remotes[0].branches.find((b) => b.name === "feat/final-review")
+        ?.commitId,
+    ).toBe(state.headCommitId);
+    expect(state.remotes[0].branches.some((b) => b.name === "HEAD")).toBe(
+      false,
+    );
+    expect(
+      evaluateConditions(state, [
+        {
+          type: "BRANCH_UPSTREAM",
+          branchName: "feat/final-review",
+          remoteName: "origin",
+          remoteBranchName: "feat/final-review",
+        },
+      ]),
+    ).toBe(true);
+  });
+});

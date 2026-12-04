@@ -66,7 +66,12 @@ describe("complete and solvable content", () => {
     "lesson $0.slug is initially unsolved and solvable",
     (lesson, index) => {
       const commands = [
-        ["git add README.md", 'git commit -m "First record"'],
+        [
+          "git switch -c feat/final-review",
+          "git add .",
+          'git commit -m "chore: 최종 코드 점검 및 수정"',
+          "git push -u origin HEAD",
+        ],
         ["git add README.md"],
         ["git branch feature/login", "git checkout feature/login"],
         ["git merge feature/login"],

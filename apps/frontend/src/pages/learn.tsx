@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, LockKeyhole } from "lucide-react";
 import type {
   LessonDefinition,
   LessonProgressSummary,
+  LessonSection,
   LessonSummary,
 } from "@gitneapig/shared";
 import { useLocale } from "../lib/i18n";
@@ -154,6 +155,48 @@ export function LessonPage() {
     />
   ) : null;
 }
+// Shows one section at a time so a long list of reasons fits on one screen.
+function SectionTabs({ sections }: { sections: LessonSection[] }) {
+  const { text } = useLocale();
+  const [active, setActive] = useState(0);
+  const section = sections[active];
+  return (
+    <div className="lesson-sections lesson-sections-tabs">
+      <div role="tablist" aria-orientation="vertical" className="section-tabs">
+        {sections.map((item, index) => (
+          <button
+            key={index}
+            type="button"
+            role="tab"
+            id={`section-tab-${index}`}
+            aria-selected={index === active}
+            aria-controls="section-panel"
+            onClick={() => setActive(index)}
+          >
+            {text(item.title)}
+          </button>
+        ))}
+      </div>
+      <section
+        role="tabpanel"
+        id="section-panel"
+        aria-labelledby={`section-tab-${active}`}
+        className="lesson-section"
+      >
+        <h2>{text(section.title)}</h2>
+        <p className="lesson-body">{text(section.body)}</p>
+        {section.diagram ? (
+          <pre className="lesson-diagram">{text(section.diagram)}</pre>
+        ) : null}
+        {section.graph ? (
+          <div className="lesson-graph">
+            <GitGraph state={section.graph} />
+          </div>
+        ) : null}
+      </section>
+    </div>
+  );
+}
 function LessonRunner({
   lesson,
   progress,
@@ -190,6 +233,9 @@ function LessonRunner({
     (!user && guestCompleted("lessons").includes(lesson.id));
   const transitioned = useRef(-1);
   const { save } = record;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [stage.type]);
   useEffect(() => {
     if (!success || transitioned.current === runtime.attempt) return;
     transitioned.current = runtime.attempt;
@@ -259,7 +305,7 @@ function LessonRunner({
             <h1>{text(stage.title)}</h1>
           </div>
         ) : null}
-        {stage.type !== "PRACTICE" && stage.type !== "RESULT" ? (
+        {stage.body && stage.type !== "PRACTICE" && stage.type !== "RESULT" ? (
           <p className="lesson-body">{text(stage.body)}</p>
         ) : null}
         {visualization?.type === "TEAM_CONVERSATION" ? (
@@ -291,10 +337,25 @@ function LessonRunner({
             <GitGraph state={visualization.state} />
           </div>
         ) : null}
-        {stage.commandExamples ? (
+        {stage.commandExamples && stage.commandLayout === "BLOCK" ? (
+          <pre className="lesson-command-block">
+            {stage.commandExamples
+              .map((example) => {
+                const [heading, ...rest] = text(example.explanation).split(
+                  "\n",
+                );
+                return [
+                  `# ${heading}`,
+                  ...rest.map((line) => `#    ${line}`),
+                  example.command,
+                ].join("\n");
+              })
+              .join("\n\n")}
+          </pre>
+        ) : stage.commandExamples ? (
           <div className="lesson-examples">
-            {stage.commandExamples.map((example) => (
-              <section key={example.command}>
+            {stage.commandExamples.map((example, index) => (
+              <section key={index}>
                 <pre>{example.command}</pre>
                 <p>{text(example.explanation)}</p>
                 {example.example ? <pre>{example.example}</pre> : null}
@@ -302,6 +363,27 @@ function LessonRunner({
                   <small className="muted">
                     {text(example.comparisonNote)}
                   </small>
+                ) : null}
+              </section>
+            ))}
+          </div>
+        ) : null}
+        {stage.sections?.length &&
+        (stage.type === "WHY" || stage.type === "CONCEPT") ? (
+          <SectionTabs key={stage.type} sections={stage.sections} />
+        ) : stage.sections?.length && stage.type !== "RESULT" ? (
+          <div className="lesson-sections">
+            {stage.sections.map((section, index) => (
+              <section key={index} className="lesson-section">
+                <h2>{text(section.title)}</h2>
+                <p className="lesson-body">{text(section.body)}</p>
+                {section.diagram ? (
+                  <pre className="lesson-diagram">{text(section.diagram)}</pre>
+                ) : null}
+                {section.graph ? (
+                  <div className="lesson-graph">
+                    <GitGraph state={section.graph} />
+                  </div>
                 ) : null}
               </section>
             ))}
@@ -321,8 +403,12 @@ function LessonRunner({
                   <ResetButton reset={runtime.reset} />
                 </div>
               </div>
-              <p className="goal-line">{text(lesson.practice.goal)}</p>
-              <p className="lesson-body">{text(stage.body)}</p>
+              {text(lesson.practice.goal) !== text(stage.title) ? (
+                <p className="goal-line">{text(lesson.practice.goal)}</p>
+              ) : null}
+              {stage.body ? (
+                <p className="lesson-body">{text(stage.body)}</p>
+              ) : null}
             </div>
             <Workspace
               key={runtime.attempt}
@@ -345,7 +431,7 @@ function LessonRunner({
                 en: "Lesson Complete!",
                 ja: "レッスン完了！",
               })}
-              summary={text(stage.body)}
+              summary={stage.body ? text(stage.body) : ""}
             />
             {nextLesson ? (
               <section className="completion-next">
@@ -405,8 +491,8 @@ function LessonRunner({
         >
           <p>{t("sampleSolution")}</p>
           <ol className="solution-steps">
-            {lesson.practice.solution?.map((example) => (
-              <li key={example.command}>
+            {lesson.practice.solution?.map((example, index) => (
+              <li key={index}>
                 <pre>{example.command}</pre>
                 <p>{text(example.explanation)}</p>
               </li>
